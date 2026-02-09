@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SN查询系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f4f4f4;
+        }
+        .container {
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+        .input-section {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .result-section {
+            margin-top: 20px;
+        }
+        .info-item {
+            display: flex;
+            margin-bottom: 10px;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+        }
+        .info-label {
+            font-weight: bold;
+            width: 150px;
+        }
+        .info-value {
+            flex: 1;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #7f8c8d;
+        }
+        .error {
+            text-align: center;
+            padding: 20px;
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>SN查询系统</h1>
+        <div class="input-section">
+            <input type="text" id="snInput" placeholder="请输入SN号">
+            <button onclick="handleQuery()">查询</button>
+        </div>
+        <div id="loading" class="loading" style="display: none;">查询中...</div>
+        <div id="error" class="error" style="display: none;"></div>
+        <div id="result" class="result-section" style="display: none;">
+            <h2>查询结果</h2>
+            <div class="info-item">
+                <div class="info-label">SN号：</div>
+                <div class="info-value" id="snValue"></div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">SN状态：</div>
+                <div class="info-value" id="statusValue"></div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">连接数：</div>
+                <div class="info-value" id="connNumValue"></div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">商务名称：</div>
+                <div class="info-value" id="comboNameValue"></div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">运营商ID：</div>
+                <div class="info-value" id="ispIdValue"></div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">套餐结束时间：</div>
+                <div class="info-value" id="endDateValue"></div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">WiFi名称：</div>
+                <div class="info-value" id="wifiNameValue"></div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">WiFi密码：</div>
+                <div class="info-value" id="wifiPwdValue"></div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">剩余流量：</div>
+                <div class="info-value" id="surplusFlowValue"></div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">已使用量：</div>
+                <div class="info-value" id="usedFlowValue"></div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">日用流量：</div>
+                <div class="info-value" id="dailyFlowValue"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function handleQuery() {
+            const sn = document.getElementById('snInput').value;
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+            const result = document.getElementById('result');
+
+            if (!sn) {
+                error.textContent = '请输入SN号';
+                error.style.display = 'block';
+                return;
+            }
+
+            loading.style.display = 'block';
+            error.style.display = 'none';
+            result.style.display = 'none';
+
+            // 调用API获取数据
+            // 先检查网络连接
+            if (!navigator.onLine) {
+                error.textContent = '网络连接失败，请检查网络设置';
+                error.style.display = 'block';
+                loading.style.display = 'none';
+                return;
+            }
+
+            // 测试API是否可访问（使用本地代理）
+            fetch(`/api/bms-base/api/main/v1/getDeviceStatus?sn=${sn}`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(statusRes => {
+                if (!statusRes.ok) {
+                    throw new Error(`API请求失败: ${statusRes.status}`);
+                }
+                return statusRes.json();
+            })
+            .then(statusData => {
+                // 继续获取其他数据（使用本地代理）
+                return Promise.all([
+                    Promise.resolve(statusData),
+                    fetch(`/api/bms-base/api/main/v1/getDeviceActualTimeStatus?sn=${sn}`).then(res => res.json()),
+                    fetch(`/api/bms-base/api/main/v1/getCurrentComboInfo?sn=${sn}`).then(res => res.json()),
+                    fetch(`/api/bms-sim/realname/getRealSimList?sn=${sn}&openId=oe_po6gdrFZOgDIZb81GUyCXEgeM`).then(res => res.json())
+                ]);
+            })
+            .then(([statusData, timeStatusData, comboData, simData]) => {
+                // 处理运营商ID映射
+                const ispMap = {
+                    1: '移动',
+                    2: '联通',
+                    3: '电信'
+                };
+
+                // 填充结果
+                document.getElementById('snValue').textContent = statusData.sn || '';
+                document.getElementById('statusValue').textContent = statusData.statusText || '';
+                document.getElementById('connNumValue').textContent = timeStatusData.deviceConnNum || 0;
+                document.getElementById('comboNameValue').textContent = comboData.currentComboName || '';
+                document.getElementById('ispIdValue').textContent = ispMap[simData?.list?.[0]?.ispId] || '未知';
+                document.getElementById('endDateValue').textContent = comboData.endDate || '';
+                document.getElementById('wifiNameValue').textContent = timeStatusData.wifiName || '';
+                document.getElementById('wifiPwdValue').textContent = timeStatusData.wifiPwd || '';
+                document.getElementById('surplusFlowValue').textContent = timeStatusData.surplusFlow ? `${timeStatusData.surplusFlow.flow_val}${timeStatusData.surplusFlow.flow_unit}` : '0KB';
+                document.getElementById('usedFlowValue').textContent = timeStatusData.usedFlow ? `${timeStatusData.usedFlow.flow_val}${timeStatusData.usedFlow.flow_unit}` : '0KB';
+                document.getElementById('dailyFlowValue').textContent = '0.00KB'; // 默认值
+
+                result.style.display = 'block';
+            })
+            .catch(err => {
+                console.error('查询错误:', err);
+                // 详细的错误信息
+                if (err.message.includes('Network')) {
+                    error.textContent = '网络连接失败，请检查网络设置';
+                } else if (err.message.includes('CORS')) {
+                    error.textContent = '跨域请求被阻止，正在尝试备用方案...';
+                    // 尝试使用JSONP或其他方案
+                    tryAlternativeMethod(sn);
+                    return;
+                } else if (err.message.includes('404')) {
+                    error.textContent = 'API路径错误，请检查API配置';
+                } else {
+                    error.textContent = '查询失败，可能是SN号错误或API暂时不可用';
+                }
+                error.style.display = 'block';
+            })
+            .finally(() => {
+                loading.style.display = 'none';
+            });
+
+        // 备用查询方法（处理CORS问题）
+        function tryAlternativeMethod(sn) {
+            error.textContent = '正在使用备用方法查询...';
+            
+            // 这里可以实现JSONP或其他跨域解决方案
+            // 由于蜂巢API可能不支持JSONP，我们可以提供一个提示
+            setTimeout(() => {
+                error.textContent = '跨域请求被阻止，建议：\n1. 检查蜂巢API是否支持跨域请求\n2. 联系蜂巢技术支持获取API访问权限\n3. 或使用服务器代理转发请求';
+            }, 2000);
+        }
+        }
+    </script>
+</body>
+</html>
