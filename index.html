@@ -167,25 +167,50 @@
             }
 
             // 测试API是否可访问（使用本地代理）
-            fetch(`/api/bms-base/api/main/v1/getDeviceStatus?sn=${sn}`, {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json'
-                }
+            console.log('开始查询SN:', sn);
+            console.log('请求URL:', `/api/bms-base/api/main/v1/getDeviceStatus?sn=${sn}`);
+            
+            // 先检查健康状态
+            fetch('/health')
+            .then(healthRes => {
+                console.log('健康检查结果:', healthRes.status);
+                return healthRes.json();
+            })
+            .then(healthData => {
+                console.log('健康检查数据:', healthData);
+                
+                // 测试API
+                return fetch(`/api/bms-base/api/main/v1/getDeviceStatus?sn=${sn}`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
             })
             .then(statusRes => {
+                console.log('API响应状态:', statusRes.status);
                 if (!statusRes.ok) {
                     throw new Error(`API请求失败: ${statusRes.status}`);
                 }
                 return statusRes.json();
             })
             .then(statusData => {
+                console.log('获取到状态数据:', statusData);
                 // 继续获取其他数据（使用本地代理）
                 return Promise.all([
                     Promise.resolve(statusData),
-                    fetch(`/api/bms-base/api/main/v1/getDeviceActualTimeStatus?sn=${sn}`).then(res => res.json()),
-                    fetch(`/api/bms-base/api/main/v1/getCurrentComboInfo?sn=${sn}`).then(res => res.json()),
-                    fetch(`/api/bms-sim/realname/getRealSimList?sn=${sn}&openId=oe_po6gdrFZOgDIZb81GUyCXEgeM`).then(res => res.json())
+                    fetch(`/api/bms-base/api/main/v1/getDeviceActualTimeStatus?sn=${sn}`).then(res => {
+                        console.log('时间状态API响应:', res.status);
+                        return res.json();
+                    }),
+                    fetch(`/api/bms-base/api/main/v1/getCurrentComboInfo?sn=${sn}`).then(res => {
+                        console.log('套餐信息API响应:', res.status);
+                        return res.json();
+                    }),
+                    fetch(`/api/bms-sim/realname/getRealSimList?sn=${sn}&openId=oe_po6gdrFZOgDIZb81GUyCXEgeM`).then(res => {
+                        console.log('SIM信息API响应:', res.status);
+                        return res.json();
+                    })
                 ]);
             })
             .then(([statusData, timeStatusData, comboData, simData]) => {

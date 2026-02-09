@@ -18,8 +18,23 @@ app.use('/api', createProxyMiddleware({
   changeOrigin: true,
   pathRewrite: {
     '^/api': ''
+  },
+  onError: (err, req, res) => {
+    console.error('Proxy error:', err);
+    res.status(500).send('Proxy error occurred');
+  },
+  onProxyReq: (proxyReq, req, res) => {
+    console.log('Proxying request to:', proxyReq.path);
+  },
+  onProxyRes: (proxyRes, req, res) => {
+    console.log('Received response from:', proxyRes.req.path, 'with status:', proxyRes.statusCode);
   }
 }));
+
+// 健康检查端点
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
 
 // 根路径重定向到index.html
 app.get('/', (req, res) => {
